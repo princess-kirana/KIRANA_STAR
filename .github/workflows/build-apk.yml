@@ -1,0 +1,49 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [index.html]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Siapkan proyek Android
+        run: |
+          mkdir www
+          cp index.html manifest.json icon-192.png icon-512.png www/
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/android@7
+          npm install -D @capacitor/cli@7
+          npx cap init "KIRANA STAR" com.kiranacantik.star --web-dir=www
+          npx cap add android
+      - name: Ikon, izin mikrofon, versi
+        run: |
+          RES=android/app/src/main/res
+          rm -rf $RES/mipmap-anydpi-v26
+          for d in $RES/mipmap-*; do
+            cp icon-192.png $d/ic_launcher.png
+            cp icon-192.png $d/ic_launcher_round.png
+            cp icon-192.png $d/ic_launcher_foreground.png
+          done
+          sed -i 's|</manifest>|<uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /></manifest>|' android/app/src/main/AndroidManifest.xml
+          VER=$(grep -oP "VER='\K[0-9]+" index.html)
+          sed -i "s/versionCode 1/versionCode $((10#$VER))/; s/versionName \"1.0\"/versionName \"$VER\"/" android/app/build.gradle
+      - name: Build
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../KIRANA-STAR.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kirana-star-apk
+          path: KIRANA-STAR.apk
